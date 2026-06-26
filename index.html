@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>加碼計算器</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <style>
+    :root{--bg:#f5f7fb;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--blue:#2563eb;--green:#16a34a;--red:#dc2626}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text);padding:18px 14px 36px}
+    .wrap{max-width:560px;margin:0 auto}.title{font-size:28px;font-weight:800;margin:8px 0 4px}.sub{color:var(--muted);font-size:14px;margin-bottom:16px;line-height:1.5}
+    .card{background:var(--card);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 8px 24px rgba(17,24,39,.08)}
+    .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.name{font-size:22px;font-weight:800}.tag{font-size:13px;color:var(--muted);background:#f3f4f6;border-radius:99px;padding:6px 10px}
+    label{font-size:14px;color:var(--muted);display:block;margin-bottom:6px}.row{display:flex;gap:10px;align-items:center}.input{width:100%;font-size:28px;font-weight:800;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}.btn{border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:700;background:#111827;color:#fff;white-space:nowrap}.btn.secondary{background:#e5e7eb;color:#111827}.btn.red{background:#fee2e2;color:#991b1b}
+    table{width:100%;border-collapse:collapse;margin-top:12px}td,th{padding:13px 4px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--muted);font-weight:700}td{font-size:18px}.price{font-size:22px;font-weight:800}.pct{font-weight:800}.money{color:var(--green);font-weight:800}.check{width:24px;height:24px}.done{opacity:.45;text-decoration:line-through}.note{font-size:13px;color:var(--muted);line-height:1.5;margin-top:10px}.foot{display:flex;gap:10px;margin-top:14px}.small{font-size:12px;color:var(--muted);margin-top:16px;line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">加碼計算器</div>
+    <div class="sub">只要修改最高價，就會自動算出加碼價。勾選紀錄會自動保留在手機裡。</div>
+
+    <section class="card" data-key="etf">
+      <div class="head"><div class="name">0050正2</div><div class="tag">-10 / -25 / -40 / -55</div></div>
+      <label>最高價</label>
+      <div class="row"><input id="etfHigh" class="input" type="number" step="0.01" inputmode="decimal"><button class="btn secondary" onclick="resetChecks('etf')">重設勾選</button></div>
+      <table><thead><tr><th>已買</th><th>回檔</th><th>加碼價</th><th>資金比例</th></tr></thead><tbody id="etfRows"></tbody></table>
+      <div class="note">建議：每個級距只買一次，等再次創新高後再重設勾選。</div>
+    </section>
+
+    <section class="card" data-key="tsmc">
+      <div class="head"><div class="name">台積電</div><div class="tag">-10 / -20 / -30</div></div>
+      <label>最高價</label>
+      <div class="row"><input id="tsmcHigh" class="input" type="number" step="1" inputmode="decimal"><button class="btn secondary" onclick="resetChecks('tsmc')">重設勾選</button></div>
+      <table><thead><tr><th>已買</th><th>回檔</th><th>加碼價</th><th>資金比例</th></tr></thead><tbody id="tsmcRows"></tbody></table>
+    </section>
+
+    <div class="card">
+      <div class="name">使用規則</div>
+      <div class="small">1. 創新高：更新最高價。<br>2. 跌到加碼價：依比例買進並打勾。<br>3. 沒創新高前，同一級距不要重複買。<br>4. 這是紀律工具，不是保證獲利。</div>
+      <div class="foot"><button class="btn red" onclick="clearAll()">全部清除</button></div>
+    </div>
+  </div>
+
+<script>
+const cfg={
+  etf:{input:'etfHigh',body:'etfRows',def:41.79,levels:[[-10,.90,'10%'],[-25,.75,'15%'],[-40,.60,'25%'],[-55,.45,'50%']]},
+  tsmc:{input:'tsmcHigh',body:'tsmcRows',def:2500,levels:[[-10,.90,'20%'],[-20,.80,'30%'],[-30,.70,'50%']]}
+};
+function save(k,v){localStorage.setItem(k,JSON.stringify(v))} function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
+function init(){Object.keys(cfg).forEach(k=>{const c=cfg[k], inp=document.getElementById(c.input); inp.value=load(k+'High',c.def); inp.addEventListener('input',()=>{save(k+'High',inp.value); render(k)}); render(k)}); if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}}
+function render(k){const c=cfg[k], h=parseFloat(document.getElementById(c.input).value)||0, done=load(k+'Done',{}), body=document.getElementById(c.body); body.innerHTML=''; c.levels.forEach((lv,i)=>{const id=k+i, price=(h*lv[1]).toFixed(k==='tsmc'?0:2); const tr=document.createElement('tr'); if(done[id]) tr.className='done'; tr.innerHTML=`<td><input class="check" type="checkbox" ${done[id]?'checked':''} onchange="toggle('${k}','${id}',this.checked)"></td><td class="pct">${lv[0]}%</td><td class="price">${price}</td><td class="money">${lv[2]}</td>`; body.appendChild(tr)})}
+function toggle(k,id,val){const d=load(k+'Done',{}); d[id]=val; save(k+'Done',d); render(k)}
+function resetChecks(k){save(k+'Done',{}); render(k)}
+function clearAll(){if(confirm('確定要清除全部最高價與勾選？')){localStorage.clear(); init()}}
+init();
+</script>
+</body>
+</html>
